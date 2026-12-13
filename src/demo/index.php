@@ -45,7 +45,7 @@
     <div class="container">
         <div class="properties">
             <h2>Add your text</h2>
-            <form class="parameters three-columns lines">
+            <form class="parameters three-columns lines" onsubmit="return false;">
                 <!-- Lines are added in JavaScript -->
             </form>
             <div class="line-actions">

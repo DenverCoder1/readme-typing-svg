@@ -218,6 +218,7 @@ const preview = {
       input.dataset.index = index;
       // removal button
       const deleteButton = document.createElement("button");
+      deleteButton.type = "button"; // otherwise pressing Enter in a line clicks the first delete button
       deleteButton.className = "delete-line btn";
       deleteButton.setAttribute("onclick", "return preview.removeLine(this.dataset.index);");
       deleteButton.innerHTML =
