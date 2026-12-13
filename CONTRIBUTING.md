@@ -8,7 +8,7 @@ Make sure your request is meaningful and you have tested the app locally before 
 
 #### Requirements
 
-- [PHP 8.1+](https://www.apachefriends.org/index.html)
+- [PHP 8.1+](https://www.apachefriends.org/index.html) (8.4.1+ to run the tests)
 - [Composer](https://getcomposer.org)
 
 #### Linux
@@ -45,6 +45,14 @@ git clone https://github.com/DenverCoder1/readme-typing-svg.git
 cd readme-typing-svg
 ```
 
+### Installing dependencies
+
+```bash
+composer install
+```
+
+This also installs PHPUnit, which requires PHP 8.4.1 or newer. To run only the app on an older version, use `composer install --no-dev`.
+
 ### Running the app locally
 
 ```bash
@@ -52,14 +60,6 @@ composer start
 ```
 
 Open http://localhost:8000/ and add parameters to run the project locally.
-
-### Running the tests
-
-Before you can run tests, PHPUnit must be installed. You can install it using Composer by running the following command.
-
-```bash
-composer install
-```
 
 ### Format and test the code
 
