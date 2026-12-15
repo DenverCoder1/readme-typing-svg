@@ -446,8 +446,8 @@ const tooltip = {
   },
 };
 
-// refresh preview on interactions with the page
-document.addEventListener("keyup", () => preview.update(), false);
+// Listen for value changes, including paste, drag-and-drop and mobile input.
+document.addEventListener("input", () => preview.update(), false);
 document.addEventListener("click", () => preview.update(), false);
 
 document.querySelector("#enable-groups").addEventListener("change", function () {
