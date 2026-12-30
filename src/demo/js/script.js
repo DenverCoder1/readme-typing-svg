@@ -191,13 +191,189 @@ const preview = {
   },
 
   /**
+   * Get the line inputs in display order
+   * @returns {HTMLInputElement[]} The line inputs
+   */
+  getLineInputs() {
+    return Array.from(document.querySelectorAll(".lines .param[data-index]")).sort(
+      (a, b) => Number(a.dataset.index) - Number(b.dataset.index)
+    );
+  },
+
+  /**
+   * Begin dragging a line from its handle
+   * @param {DragEvent} event The dragstart event
+   */
+  startLineDrag(event) {
+    this._dragIndex = Number(event.currentTarget.dataset.index) - 1;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", String(this._dragIndex + 1));
+    document.querySelectorAll(`.lines [data-index="${this._dragIndex + 1}"]`).forEach((el) => {
+      el.classList.add("dragging");
+    });
+  },
+
+  /**
+   * Clear the line drag state
+   */
+  finishLineDrag() {
+    this._dragIndex = null;
+    document.querySelectorAll(".lines .dragging").forEach((el) => el.classList.remove("dragging"));
+    this.hideLineDropIndicator();
+  },
+
+  /**
+   * Find where the pointer would insert the dragged line
+   * @param {DragEvent} event The drag event
+   * @returns {{inputs: HTMLInputElement[], insertion: number}} The line inputs and insertion index
+   */
+  lineDropPosition(event) {
+    const inputs = this.getLineInputs();
+    let insertion = inputs.length;
+    for (let i = 0; i < inputs.length; i++) {
+      const rect = inputs[i].getBoundingClientRect();
+      if (event.clientY < rect.top + rect.height / 2) {
+        insertion = i;
+        break;
+      }
+    }
+    return { inputs, insertion };
+  },
+
+  /**
+   * Create the line drop indicator if it is not already present
+   * @returns {HTMLElement} The drop indicator
+   */
+  getLineDropIndicator() {
+    const parent = document.querySelector(".lines");
+    let indicator = parent.querySelector(".line-drop-indicator");
+    if (!indicator) {
+      indicator = document.createElement("div");
+      indicator.className = "line-drop-indicator";
+      indicator.setAttribute("aria-hidden", "true");
+      parent.appendChild(indicator);
+    }
+    return indicator;
+  },
+
+  /**
+   * Hide the line drop indicator
+   */
+  hideLineDropIndicator() {
+    const indicator = document.querySelector(".lines .line-drop-indicator");
+    if (indicator) {
+      indicator.classList.remove("visible");
+    }
+  },
+
+  /**
+   * Show where the dragged line will be inserted
+   * @param {DragEvent} event The dragover event
+   */
+  onLineDragOver(event) {
+    if (this._dragIndex == null) {
+      return;
+    }
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    const { inputs, insertion } = this.lineDropPosition(event);
+    const parent = document.querySelector(".lines");
+    const indicator = this.getLineDropIndicator();
+    const parentRect = parent.getBoundingClientRect();
+    const top =
+      insertion < inputs.length
+        ? inputs[insertion].getBoundingClientRect().top - parentRect.top - 4
+        : inputs[inputs.length - 1].getBoundingClientRect().bottom - parentRect.top + 4;
+    indicator.style.top = `${top}px`;
+    indicator.classList.add("visible");
+  },
+
+  /**
+   * Hide the drop indicator when leaving the line list
+   * @param {DragEvent} event The dragleave event
+   */
+  onLineDragLeave(event) {
+    const parent = document.querySelector(".lines");
+    if (!event.relatedTarget || !parent.contains(event.relatedTarget)) {
+      this.hideLineDropIndicator();
+    }
+  },
+
+  /**
+   * Move a dragged line to its drop position
+   * @param {DragEvent} event The drop event
+   */
+  onLineDrop(event) {
+    if (this._dragIndex == null) {
+      return;
+    }
+    event.preventDefault();
+    const from = this._dragIndex;
+    const { inputs, insertion } = this.lineDropPosition(event);
+    const to = insertion > from ? insertion - 1 : insertion;
+    this.finishLineDrag();
+    this.moveLine(from, to);
+  },
+
+  /**
+   * Move a line with the keyboard
+   * @param {KeyboardEvent} event The keydown event
+   */
+  handleLineKeyDown(event) {
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") {
+      return;
+    }
+    event.preventDefault();
+    const from = Number(event.currentTarget.dataset.index) - 1;
+    this.moveLine(from, from + (event.key === "ArrowUp" ? -1 : 1));
+  },
+
+  /**
+   * Move a line to a new position and keep focus on its handle
+   * @param {number} from The zero-based source index
+   * @param {number} to The zero-based destination index
+   * @returns {boolean} Always returns false
+   */
+  moveLine(from, to) {
+    const parent = document.querySelector(".lines");
+    const inputs = this.getLineInputs();
+    if (from === to || from < 0 || to < 0 || from >= inputs.length || to >= inputs.length) {
+      return false;
+    }
+    const values = inputs.map((input) => input.value);
+    const activeBreaks = Array.from(parent.querySelectorAll(".group-divider.active")).map((divider) =>
+      Number(divider.dataset.dividerAfter)
+    );
+    const [moved] = values.splice(from, 1);
+    values.splice(to, 0, moved);
+    parent.querySelectorAll("[data-index], .group-divider").forEach((el) => el.remove());
+    this.addLines(values.length);
+    this.getLineInputs().forEach((input, index) => {
+      input.value = values[index];
+    });
+    activeBreaks.forEach((afterIndex) => {
+      const divider = parent.querySelector(`.group-divider[data-divider-after="${afterIndex}"]`);
+      if (divider) {
+        divider.classList.add("active");
+        divider.setAttribute("aria-pressed", "true");
+      }
+    });
+    this.update();
+    const handle = parent.querySelector(`.drag-line[data-index="${to + 1}"]`);
+    if (handle) {
+      handle.focus();
+    }
+    return false;
+  },
+
+  /**
    * Add new line input fields
    * @param {number} count The number of lines to add
    * @returns {false} Always returns false to prevent form submission
    */
   addLines(count) {
+    const parent = document.querySelector(".lines");
     for (let i = 0; i < count; i++) {
-      const parent = document.querySelector(".lines");
       const index = parent.querySelectorAll("input").length + 1;
       if (index > 1) {
         parent.appendChild(this.createDivider(index - 1));
@@ -207,6 +383,20 @@ const preview = {
       label.innerText = `Line ${index}`;
       label.setAttribute("for", `line-${index}`);
       label.dataset.index = index;
+      // drag handle
+      const dragHandle = document.createElement("button");
+      dragHandle.type = "button";
+      dragHandle.className = "drag-line";
+      dragHandle.draggable = true;
+      dragHandle.dataset.index = index;
+      dragHandle.title = "Drag to reorder this line, or focus it and press Arrow Up or Arrow Down";
+      dragHandle.setAttribute("aria-label", `Reorder line ${index}`);
+      dragHandle.setAttribute("aria-keyshortcuts", "ArrowUp ArrowDown");
+      dragHandle.innerHTML =
+        '<svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 24 24" height="1em" width="1em" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M8 6h2v2H8V6zm6 0h2v2h-2V6zM8 11h2v2H8v-2zm6 0h2v2h-2v-2zM8 16h2v2H8v-2zm6 0h2v2h-2v-2z"></path></svg>';
+      dragHandle.addEventListener("dragstart", (event) => this.startLineDrag(event));
+      dragHandle.addEventListener("dragend", () => this.finishLineDrag());
+      dragHandle.addEventListener("keydown", (event) => this.handleLineKeyDown(event));
       // line input box
       const input = document.createElement("input");
       input.className = "param";
@@ -226,6 +416,7 @@ const preview = {
       deleteButton.dataset.index = index;
 
       // add elements
+      parent.appendChild(dragHandle);
       parent.appendChild(label);
       parent.appendChild(input);
       parent.appendChild(deleteButton);
@@ -233,6 +424,11 @@ const preview = {
       // disable button if only 1
       parent.querySelector(".delete-line.btn").disabled = index == 1;
     }
+
+    const lineCount = parent.querySelectorAll(".param[data-index]").length;
+    parent.querySelectorAll(".drag-line").forEach((handle) => {
+      handle.disabled = lineCount === 1;
+    });
 
     // update and exit
     this.update();
@@ -301,6 +497,15 @@ const preview = {
         button.dataset.index = buttonIndex - 1;
       }
     });
+    const handles = parent.querySelectorAll(".drag-line");
+    handles.forEach((handle) => {
+      const handleIndex = Number(handle.dataset.index);
+      if (handleIndex > index) {
+        handle.dataset.index = handleIndex - 1;
+        handle.setAttribute("aria-label", `Reorder line ${handleIndex - 1}`);
+      }
+    });
+    handles[0].disabled = handles.length == 1;
     // disable button if only 1
     buttons[0].disabled = buttons.length == 1;
     // update and exit
@@ -449,6 +654,11 @@ const tooltip = {
 // Listen for value changes, including paste, drag-and-drop and mobile input.
 document.addEventListener("input", () => preview.update(), false);
 document.addEventListener("click", () => preview.update(), false);
+
+const lineForm = document.querySelector(".lines");
+lineForm.addEventListener("dragover", (event) => preview.onLineDragOver(event));
+lineForm.addEventListener("drop", (event) => preview.onLineDrop(event));
+lineForm.addEventListener("dragleave", (event) => preview.onLineDragLeave(event));
 
 document.querySelector("#enable-groups").addEventListener("change", function () {
   preview.setGroupsEnabled(this.checked);
