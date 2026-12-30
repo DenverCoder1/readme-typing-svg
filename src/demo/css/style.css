@@ -137,6 +137,11 @@ h2 {
   grid-template-columns: auto 1fr auto;
 }
 
+.parameters.lines {
+  grid-template-columns: auto auto 1fr auto;
+  position: relative;
+}
+
 .parameters .btn {
   margin-top: 8px;
 }
@@ -219,6 +224,60 @@ input:focus:invalid {
 
 .delete-line.btn:disabled {
   color: var(--stroke);
+}
+
+.drag-line {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--stroke);
+  cursor: grab;
+  display: inline-flex;
+  height: 40px;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  width: 28px;
+}
+
+.drag-line:hover:not(:disabled) {
+  background: var(--card-background);
+  color: var(--blue-light);
+}
+
+.drag-line:active:not(:disabled) {
+  cursor: grabbing;
+}
+
+.drag-line:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.drag-line svg {
+  pointer-events: none;
+}
+
+.lines .dragging {
+  opacity: 0.45;
+}
+
+.line-drop-indicator {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: none;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--blue-light);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.line-drop-indicator.visible {
+  display: block;
 }
 
 .group-divider {
